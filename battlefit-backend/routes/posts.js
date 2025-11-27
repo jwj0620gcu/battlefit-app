@@ -136,4 +136,23 @@ router.put("/:id", async (req, res) => {
     }
 });
 
+router.get("/trending", async (req, res) => {
+    try {
+        const [rows] = await db.execute(`
+            SELECT p.*, u.username, u.profile_img AS user_profile_img,
+                   (SELECT COUNT(*) FROM likes WHERE post_id = p.id) AS like_count
+            FROM posts p
+            JOIN users u ON p.user_id = u.id
+            ORDER BY like_count DESC
+            LIMIT 30
+        `);
+
+        res.json(rows);
+    } catch (err) {
+        console.error("Trending fetch error:", err);
+        res.status(500).json({ error: "Failed to load trending posts" });
+    }
+});
+
+
 export default router;

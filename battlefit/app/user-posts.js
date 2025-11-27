@@ -4,7 +4,7 @@ import {
     ScrollView,
     Image,
     StyleSheet,
-    ActivityIndicator
+    ActivityIndicator,
 } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -18,15 +18,23 @@ export default function UserPosts() {
     const [posts, setPosts] = useState([]);
     const [loading, setLoading] = useState(true);
 
+    console.log("🔥 SearchParams userId:", userId);
+
     useEffect(() => {
         const fetchData = async () => {
             try {
-                // 사용자 정보 가져오기
-                const userRes = await axios.get(`${API_URL}/users/${userId}`);
+                const id = Number(userId); // ← 문자열 대비
+
+                // -----------------------------
+                // 🔥 사용자 정보 가져오기
+                // -----------------------------
+                const userRes = await axios.get(`${API_URL}/users/${id}`);
                 setUserInfo(userRes.data);
 
-                // 사용자 게시글 가져오기
-                const postRes = await axios.get(`${API_URL}/posts/user/${userId}`);
+                // -----------------------------
+                // 🔥 사용자 게시글 가져오기
+                // -----------------------------
+                const postRes = await axios.get(`${API_URL}/posts/user/${id}`);
                 setPosts(postRes.data);
             } catch (err) {
                 console.log("❌ 유저 게시글 또는 프로필 fetch 실패:", err);
@@ -36,7 +44,7 @@ export default function UserPosts() {
         };
 
         fetchData();
-    }, []);
+    }, [userId]); // ← userId 변경 감지
 
     if (loading) {
         return (
@@ -52,7 +60,9 @@ export default function UserPosts() {
             {userInfo && (
                 <View style={styles.profileContainer}>
                     <Image
-                        source={{ uri: getImageUrl(userInfo.profile_img) }}
+                        source={{
+                            uri: getImageUrl(userInfo.profile_img),
+                        }}
                         style={styles.profileImage}
                     />
 
@@ -74,7 +84,7 @@ export default function UserPosts() {
             {posts.length === 0 ? (
                 <Text style={styles.noPosts}>작성한 게시글이 없습니다.</Text>
             ) : (
-                posts.map(post => (
+                posts.map((post) => (
                     <View key={post.id} style={styles.postCard}>
                         <Text style={styles.postDate}>
                             {new Date(post.created_at).toLocaleString()}

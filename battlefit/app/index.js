@@ -43,6 +43,7 @@ export default function HomeScreen() {
     const [sortOrder, setSortOrder] = useState("latest"); // latest | oldest
     const [showSortMenu, setShowSortMenu] = useState(false);
 
+    /** 로그인 유저 로딩 */
     useEffect(() => {
         const loadUser = async () => {
             const stored = await AsyncStorage.getItem("loginUser");
@@ -51,17 +52,16 @@ export default function HomeScreen() {
         loadUser();
     }, []);
 
-    /** 리스트 정렬 함수 */
+    /** 정렬 함수 */
     const sortPosts = (list, order) => {
         return [...list].sort((a, b) => {
-            if (order === "latest") {
-                return new Date(b.created_at) - new Date(a.created_at);
-            } else {
-                return new Date(a.created_at) - new Date(b.created_at);
-            }
+            return order === "latest"
+                ? new Date(b.created_at) - new Date(a.created_at)
+                : new Date(a.created_at) - new Date(b.created_at);
         });
     };
 
+    /** 로그아웃 */
     const handleLogout = async () => {
         await AsyncStorage.removeItem("token");
         await AsyncStorage.removeItem("loginUser");
@@ -69,6 +69,7 @@ export default function HomeScreen() {
         router.replace("/login");
     };
 
+    /** 좋아요 */
     const handleLike = async (post_id) => {
         const token = await AsyncStorage.getItem("token");
         if (!token) {
@@ -94,17 +95,18 @@ export default function HomeScreen() {
         });
     };
 
+    /** 댓글 이동 */
     const handleComment = (post_id) => {
         router.push(`/comment?post_id=${post_id}`);
     };
 
+    /** 게시물 로드 */
     const loadPosts = useCallback(async () => {
         !refreshing && setLoading(true);
 
         try {
             const res = await fetch(`${API_URL}/posts`);
             const data = await res.json();
-
             setPosts(sortPosts(data, sortOrder));
         } catch (error) {
             console.error("Error loading posts:", error);
@@ -118,6 +120,7 @@ export default function HomeScreen() {
         loadPosts();
     }, []);
 
+    /** 정렬 옵션 변경 시 즉시 적용 */
     useEffect(() => {
         setPosts(prev => sortPosts(prev, sortOrder));
     }, [sortOrder]);
@@ -127,6 +130,7 @@ export default function HomeScreen() {
         loadPosts();
     };
 
+    /** 개별 게시물 렌더링 */
     const renderPost = ({ item: post }) => (
         <View style={styles.card}>
             <View style={styles.profileRow}>
@@ -203,34 +207,38 @@ export default function HomeScreen() {
     return (
         <SafeAreaView style={styles.container}>
 
-            {/* ============================
-                🔥 헤더
-            ============================ */}
+            {/* 🔥 헤더 */}
             <View style={styles.header}>
+                <View style={styles.headerLeft}>
+                    <Text style={styles.headerTitle}>피드</Text>
 
-                {/* 왼쪽: 피드 */}
-                <Text style={styles.headerTitle}>피드</Text>
-                {/* 오른쪽: 유저/로그아웃/+ */}
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 15 }}>
+                    <TouchableOpacity
+                        style={styles.headerBtn}
+                        onPress={() => router.push("/search")}
+                    >
+                        <Text style={styles.headerBtnText}>Search</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={styles.headerBtn}
+                        onPress={() => router.push("/trend")}
+                    >
+                        <Text style={styles.headerBtnText}>Trend</Text>
+                    </TouchableOpacity>
+                </View>
+
+                <View style={styles.headerRight}>
                     {user ? (
                         <>
                             <TouchableOpacity onPress={() => router.push("/profile")}>
                                 <Image
                                     source={{ uri: getImageUrl(user.profile_img) }}
-                                    style={{
-                                        width: 40,
-                                        height: 40,
-                                        borderRadius: 20,
-                                        borderWidth: 1,
-                                        borderColor: "#ccc"
-                                    }}
+                                    style={styles.profileIcon}
                                 />
                             </TouchableOpacity>
 
                             <TouchableOpacity onPress={handleLogout}>
-                                <Text style={{ color: "red", fontSize: 14, fontWeight: "bold" }}>
-                                    로그아웃
-                                </Text>
+                                <Text style={styles.logoutText}>로그아웃</Text>
                             </TouchableOpacity>
                         </>
                     ) : (
@@ -253,11 +261,10 @@ export default function HomeScreen() {
                     </TouchableOpacity>
                 </View>
             </View>
-            {/* 가운데: 정렬 메뉴 */}
+
+            {/* 🔥 정렬 메뉴 (헤더 바로 아래) */}
             <View style={styles.sortBox}>
-                <TouchableOpacity
-                    onPress={() => setShowSortMenu(!showSortMenu)}
-                >
+                <TouchableOpacity onPress={() => setShowSortMenu(!showSortMenu)}>
                     <Text style={styles.sortBtn}>
                         {sortOrder === "latest" ? "최신순 ▼" : "오래된 순 ▼"}
                     </Text>
@@ -288,9 +295,7 @@ export default function HomeScreen() {
                 )}
             </View>
 
-            {/* ============================
-                🔥 피드 목록
-            ============================ */}
+            {/* 🔥 게시물 목록 */}
             {loading ? (
                 <ActivityIndicator style={{ marginTop: 20 }} size="large" />
             ) : (
@@ -307,12 +312,11 @@ export default function HomeScreen() {
     );
 }
 
-/* ============================
-   스타일
-============================ */
+/* 스타일 */
 const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: "#F7F6F2" },
+    container: { flex: 1 },
 
+    /* 헤더 */
     header: {
         flexDirection: "row",
         justifyContent: "space-between",
@@ -324,28 +328,66 @@ const styles = StyleSheet.create({
         borderBottomColor: "#ddd",
     },
 
+    headerLeft: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+    },
+
+    headerRight: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 15,
+    },
+
     headerTitle: {
         fontSize: 22,
         fontWeight: "bold",
     },
 
-    /** 🔥 드롭다운 감싸는 박스 */
+    headerBtn: {
+        backgroundColor: "#ECECEC",
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 6,
+    },
+
+    headerBtnText: {
+        fontSize: 14,
+        fontWeight: "600",
+        color: "#333",
+    },
+
+    profileIcon: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: "#ccc",
+    },
+
+    logoutText: {
+        color: "red",
+        fontSize: 14,
+        fontWeight: "bold",
+    },
+
+    /* 정렬 메뉴 */
     sortBox: {
-        position: "relative",
-        zIndex: 999,
-        elevation: 999,
+        marginTop: 5,
+        paddingHorizontal: 20,
     },
 
     sortBtn: {
-        backgroundColor: "#EAEAEA",   // 🔥 버튼 배경색 추가!
+        backgroundColor:"#ECECEC",
         paddingVertical: 6,
         paddingHorizontal: 12,
         borderRadius: 8,
         fontSize: 14,
         fontWeight: "600",
+        marginTop:8,
     },
 
-    /** 🔥 가로 드롭다운 */
     sortDropdown: {
         flexDirection: "row",
         marginTop: 8,
@@ -353,12 +395,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 12,
         paddingVertical: 10,
         borderRadius: 8,
-
-        shadowColor: "#000",
-        shadowOpacity: 0.2,
-        shadowRadius: 4,
-        shadowOffset: { width: 0, height: 2 },
-        elevation: 8,
+        elevation: 5,
         zIndex: 999,
     },
 
@@ -375,10 +412,7 @@ const styles = StyleSheet.create({
         marginHorizontal: 10,
     },
 
-    createBtn: { padding: 5 },
-    loginText: { fontSize: 16, fontWeight: "600", color: "#2C72C9" },
-    signupText: { fontSize: 16, fontWeight: "600", color: "#FF7A00" },
-
+    /* 게시물 카드 */
     listContent: { paddingBottom: 120 },
 
     card: {

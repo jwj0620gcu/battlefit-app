@@ -5,12 +5,10 @@ import { ActivityIndicator } from "react-native";
 
 export default function RootLayout() {
     const [loading, setLoading] = useState(true);
-    const [loggedIn, setLoggedIn] = useState(false);
 
     useEffect(() => {
         const checkToken = async () => {
-            const token = await AsyncStorage.getItem("token");
-            setLoggedIn(!!token);
+            await AsyncStorage.getItem("token");
             setLoading(false);
         };
         checkToken();
@@ -20,15 +18,27 @@ export default function RootLayout() {
 
     return (
         <Stack>
-            <Stack.Screen
-                name="index"
-                options={{ title: "BattleFit" }}
-            />
+
+            {/* Home */}
+            <Stack.Screen name="index" options={{ title: "BattleFit" }} />
+
+            {/* Auth */}
             <Stack.Screen name="login" options={{ title: "로그인" }} />
             <Stack.Screen name="register" options={{ title: "회원가입" }} />
+
+            {/* Posts */}
             <Stack.Screen name="create-post" options={{ title: "게시물 작성" }} />
+            <Stack.Screen name="user-posts" options={{ title: "사용자 게시물" }} />
+
+            {/* User Profile */}
             <Stack.Screen name="profile" options={{ title: "프로필" }} />
-            <Stack.Screen name="EditPost" options={{title: "프로필편집"}} />
+            <Stack.Screen name="EditPost" options={{ title: "프로필편집" }} />
+
+            {/* Search Page */}
+            <Stack.Screen name="search" options={{ title: "사용자 검색" }} />
+
+            {/* Trend Page */}
+            <Stack.Screen name="trend" options={{ title: "트렌드" }} />
         </Stack>
     );
 }
