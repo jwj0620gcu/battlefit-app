@@ -12,10 +12,12 @@ USE battlefit;
 CREATE TABLE users (
                        id INT AUTO_INCREMENT PRIMARY KEY,
                        username VARCHAR(50) NOT NULL UNIQUE,   -- 로그인 아이디
+                       email VARCHAR(100),                     -- 이메일 추가
                        password VARCHAR(255) NOT NULL,         -- 해싱된 비밀번호
                        name VARCHAR(50) NOT NULL,              -- 닉네임
                        profile_img VARCHAR(255),               -- 프로필 이미지 URL
                        favorite_tags VARCHAR(255),             -- 좋아하는 운동 태그
+                       description TEXT,                       -- 자기소개 추가
                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
