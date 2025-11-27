@@ -7,7 +7,9 @@ import jwt from "jsonwebtoken";
 
 const router = express.Router();
 
-// 이미지 저장 설정
+/* ======================================
+   🔥 프로필 이미지 저장
+====================================== */
 const storage = multer.diskStorage({
     destination: "uploads/profile/",
     filename: (req, file, cb) => {
@@ -17,32 +19,45 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
-// 회원가입
+/* ======================================
+   🔥 회원가입
+====================================== */
 router.post("/register", upload.single("profile_img"), async (req, res) => {
     try {
-        const { username, password, name, favorite_tags } = req.body;
+        const { username, password, name, email, description, favorite_tags } = req.body;
 
         if (!username || !password || !name) {
-            return res.status(400).json({ error: "Missing fields" });
+            return res.status(400).json({ error: "필수 정보가 누락되었습니다." });
         }
 
-        const hashed = await bcrypt.hash(password, 10);
-        const profile_url = req.file ? `/uploads/profile/${req.file.filename}` : null;
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const profileImg = req.file ? `/uploads/profile/${req.file.filename}` : null;
 
-        await db.execute(
-            "INSERT INTO users (username, password, name, profile_img, favorite_tags) VALUES (?, ?, ?, ?, ?)",
-            [username, hashed, name, profile_url, favorite_tags]
+        const [result] = await db.execute(
+            `INSERT INTO users (username, password, name, email, description, profile_img, favorite_tags)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [username, hashedPassword, name, email, description, profileImg, favorite_tags]
         );
 
-        res.json({ success: true });
+        res.json({
+            success: true,
+            message: "회원가입 성공",
+            userId: result.insertId
+        });
+
     } catch (err) {
-        console.log(err);
-        res.status(500).json({ error: "Register failed", message: err.message });
+        console.error("Register error:", err);
+        res.status(500).json({ error: "서버 오류 발생" });
     }
 });
 
-// 로그인
+
+/* ======================================
+   🔥 로그인
+====================================== */
 router.post("/login", async (req, res) => {
+    console.log("📌 Login req.body:", req.body);
+
     try {
         const { username, password } = req.body;
 
@@ -51,13 +66,16 @@ router.post("/login", async (req, res) => {
             [username]
         );
 
-        if (rows.length === 0)
+        if (rows.length === 0) {
             return res.status(400).json({ error: "User not found" });
+        }
 
         const user = rows[0];
 
         const match = await bcrypt.compare(password, user.password);
-        if (!match) return res.status(400).json({ error: "Wrong password" });
+        if (!match) {
+            return res.status(400).json({ error: "Wrong password" });
+        }
 
         const token = jwt.sign(
             { id: user.id, username: user.username },
@@ -72,47 +90,17 @@ router.post("/login", async (req, res) => {
                 id: user.id,
                 username: user.username,
                 name: user.name,
+                email: user.email,
+                description: user.description,
                 profile_img: user.profile_img,
                 favorite_tags: user.favorite_tags
             }
         });
 
     } catch (err) {
-        console.log(err);
-        res.status(500).json({ error: "Login failed" });
-    }
-});
-router.post("/login", async (req, res) => {
-    try {
-        console.log("📩 [백엔드] 로그인 요청 도착:", req.body);
-
-        const { username, password } = req.body;
-
-        if (!username || !password) {
-            return res.status(400).json({ error: "Missing fields" });
-        }
-
-        const [rows] = await db.execute(
-            "SELECT * FROM users WHERE username = ?",
-            [username]
-        );
-
-        if (rows.length === 0)
-            return res.status(400).json({ error: "User not found" });
-
-        const user = rows[0];
-
-        const match = await bcrypt.compare(password, user.password);
-        if (!match) return res.status(400).json({ error: "Wrong password" });
-
-        res.json({ success: true, user });
-
-    } catch (err) {
-        console.error(err);
+        console.log("Login error:", err);
         res.status(500).json({ error: "Login failed" });
     }
 });
 
-
-// 🔥 반드시 마지막 줄에 export
 export default router;

@@ -1,19 +1,27 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import HomeScreen from "./screens/HomeScreen";
 import CreatePostScreen from "./screens/CreatePostScreen";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const Tab = createBottomTabNavigator();
 
 export default function App() {
+    // ⭐ 여기에 추가!
+    useEffect(() => {
+        AsyncStorage.clear().then(() => {
+            console.log("AsyncStorage cleared!");
+        });
+    }, []);
+
     return (
         <NavigationContainer>
             <Tab.Navigator
                 screenOptions={({ route }) => ({
                     headerShown: false,
-                    tabBarIcon: ({ color, size }) => {
+                    tabBarIcon: ({ color }) => {
                         let iconName;
 
                         if (route.name === "Home") {

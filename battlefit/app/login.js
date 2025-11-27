@@ -41,11 +41,13 @@ export default function LoginScreen() {
                 throw new Error(data.error || "Login failed");
             }
 
+            // 🔥🔥🔥 로그인 성공 → 필요한 정보 정확히 저장
             await AsyncStorage.setItem("token", data.token);
-            await AsyncStorage.setItem("user", JSON.stringify(data.user));
-            await AsyncStorage.setItem("user_id", data.user.id.toString());
+            await AsyncStorage.setItem("loginUser", JSON.stringify(data.user));
 
+            // 홈으로 이동
             router.replace("/");
+
         } catch (error) {
             Alert.alert("Login Failed", error.message);
         } finally {
@@ -62,6 +64,7 @@ export default function LoginScreen() {
                 style={styles.input}
                 value={username}
                 onChangeText={setUsername}
+                placeholderTextColor="#999"
                 autoCapitalize="none"
             />
 
@@ -71,6 +74,7 @@ export default function LoginScreen() {
                 style={styles.input}
                 value={password}
                 onChangeText={setPassword}
+                placeholderTextColor="#999"
             />
 
             <TouchableOpacity

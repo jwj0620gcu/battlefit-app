@@ -22,11 +22,13 @@ export default function RootLayout() {
         <Stack>
             <Stack.Screen
                 name="index"
-                options={{ title: "BattleFit" }}   // 🔥 여기서 제목 변경
+                options={{ title: "BattleFit" }}
             />
             <Stack.Screen name="login" options={{ title: "로그인" }} />
             <Stack.Screen name="register" options={{ title: "회원가입" }} />
             <Stack.Screen name="create-post" options={{ title: "게시물 작성" }} />
+            <Stack.Screen name="profile" options={{ title: "프로필" }} />
+            <Stack.Screen name="EditPost" options={{title: "프로필편집"}} />
         </Stack>
     );
 }

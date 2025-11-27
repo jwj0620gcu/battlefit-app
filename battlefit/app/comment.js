@@ -6,9 +6,9 @@ import {
     StyleSheet,
     Image,
     TouchableOpacity,
-    ScrollView,
-    Button
+    ScrollView
 } from "react-native";
+
 import { useLocalSearchParams, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { API_URL } from "../constants/api";
@@ -22,13 +22,13 @@ export default function CommentScreen() {
     const [content, setContent] = useState("");
 
     /* ----------------------------------------
-       📌 댓글 불러오기
+       댓글 불러오기 (GET /comments?post_id=11)
     ---------------------------------------- */
     const loadComments = async () => {
         if (!post_id) return;
 
         try {
-            const res = await fetch(`${API_URL}/comments/${post_id}`);
+            const res = await fetch(`${API_URL}/comments?post_id=${post_id}`);
             const data = await res.json();
             setComments(data);
         } catch (error) {
@@ -41,33 +41,40 @@ export default function CommentScreen() {
     }, [post_id]);
 
     /* ----------------------------------------
-       📌 댓글 작성
+       댓글 작성 (POST /comments)
     ---------------------------------------- */
     const submitComment = async () => {
-        if (!content.trim()) return alert("댓글을 입력하세요!");
+        if (!content.trim()) {
+            alert("댓글을 입력하세요!");
+            return;
+        }
 
         const token = await AsyncStorage.getItem("token");
-        const user_id = await AsyncStorage.getItem("user_id");
 
         try {
-            const res = await fetch(`${API_URL}/comments/${post_id}`, {
+            const res = await fetch(`${API_URL}/comments`, {
                 method: "POST",
                 headers: {
                     "Authorization": `Bearer ${token}`,
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({ user_id, content })
+                body: JSON.stringify({
+                    post_id,
+                    content,
+                }),
             });
 
             const data = await res.json();
-            if (!res.ok) {
+
+            if (!res.ok || !data.success) {
+                console.log("❌ 댓글 작성 실패:", data);
                 alert("댓글 작성 실패");
-                console.log("❌", data);
                 return;
             }
 
-            setContent("");
-            loadComments();
+            setContent("");       // 입력창 초기화
+            loadComments();       // 댓글 리스트 새로고침
+
         } catch (error) {
             console.log("❌ 댓글 작성 오류:", error);
         }
@@ -96,7 +103,7 @@ export default function CommentScreen() {
                             />
                             <View>
                                 <Text style={styles.commentName}>{c.username}</Text>
-                                <Text style={styles.commentText}>{c.content}</Text>
+                                <Text style={styles.commentText}>{c.text}</Text>
                             </View>
                         </View>
                     ))
@@ -123,55 +130,19 @@ export default function CommentScreen() {
    🎨 스타일
 ---------------------------------------- */
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: "#fff",
-        padding: 20,
-    },
-    header: {
-        flexDirection: "row",
-        alignItems: "center",
-        marginBottom: 20,
-    },
-    backText: {
-        fontSize: 18,
-        color: "#2C72C9",
-    },
-    headerTitle: {
-        fontSize: 22,
-        fontWeight: "bold",
-        marginLeft: 20,
-    },
+    container: { flex: 1, backgroundColor: "#fff", padding: 20 },
+    header: { flexDirection: "row", alignItems: "center", marginBottom: 20 },
+    backText: { fontSize: 18, color: "#2C72C9" },
+    headerTitle: { fontSize: 22, fontWeight: "bold", marginLeft: 20 },
 
-    commentsBox: {
-        flex: 1,
-        marginBottom: 20,
-    },
+    commentsBox: { flex: 1, marginBottom: 20 },
 
-    commentRow: {
-        flexDirection: "row",
-        marginBottom: 15,
-        alignItems: "flex-start",
-    },
-    profileImg: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        marginRight: 10,
-    },
-    commentName: {
-        fontWeight: "bold",
-        fontSize: 15,
-    },
-    commentText: {
-        fontSize: 14,
-        color: "#333",
-    },
+    commentRow: { flexDirection: "row", marginBottom: 15, alignItems: "flex-start" },
+    profileImg: { width: 40, height: 40, borderRadius: 20, marginRight: 10 },
+    commentName: { fontWeight: "bold", fontSize: 15 },
+    commentText: { fontSize: 14, color: "#333" },
 
-    inputRow: {
-        flexDirection: "row",
-        alignItems: "center",
-    },
+    inputRow: { flexDirection: "row", alignItems: "center" },
     input: {
         flex: 1,
         borderWidth: 1,
@@ -187,8 +158,5 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         marginLeft: 10,
     },
-    submitText: {
-        color: "#fff",
-        fontWeight: "bold",
-    },
+    submitText: { color: "#fff", fontWeight: "bold" },
 });

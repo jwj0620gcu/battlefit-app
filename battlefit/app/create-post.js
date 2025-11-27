@@ -14,20 +14,35 @@ import { useState } from "react";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const API_URL = "http://192.168.45.86:3000"; // ⚠️ 너의 IP로 교체
+const API_URL = "http://192.168.35.10:3000";
 
-const EXERCISE_TYPES = ["헬스", "크로스핏", "런닝", "축구", "필라테스", "기타"];
-const DURATIONS = ["15분", "30분", "1시간", "2시간", "2시간 초과"];
+// 한글 → 영문 코드 변환 버전
+const EXERCISE_TYPES = [
+    { label: "헬스", value: "health" },
+    { label: "크로스핏", value: "crossfit" },
+    { label: "런닝", value: "running" },
+    { label: "축구", value: "soccer" },
+    { label: "필라테스", value: "pilates" },
+    { label: "기타", value: "etc" },
+];
+
+const DURATIONS = [
+    { label: "15분", value: "15m" },
+    { label: "30분", value: "30m" },
+    { label: "1시간", value: "1h" },
+    { label: "2시간", value: "2h" },
+    { label: "2시간 초과", value: "2h_plus" },
+];
 
 export default function CreatePostScreen() {
     const router = useRouter();
 
     const [image, setImage] = useState(null);
     const [text, setText] = useState("");
-    const [exerciseType, setExerciseType] = useState("헬스");
-    const [duration, setDuration] = useState("30분");
+    const [exerciseType, setExerciseType] = useState(EXERCISE_TYPES[0]);
+    const [duration, setDuration] = useState(DURATIONS[1]);
 
-    // 📌 이미지 고르기 (최신 expo-image-picker 대응 완료)
+    // 이미지 선택
     const pickImage = async () => {
         const result = await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -39,66 +54,64 @@ export default function CreatePostScreen() {
         }
     };
 
-    // 📌 게시물 업로드
+    // 게시글 업로드
     const handlePost = async () => {
-        const user_id = await AsyncStorage.getItem("user_id");
-        if (!user_id) {
-            alert("로그인이 필요합니다!");
-            return;
-        }
-
-        const formData = new FormData();
-        formData.append("user_id", user_id);
-        formData.append("text", text);
-        formData.append("exercise_type", exerciseType);
-        formData.append("duration", duration);
-
-        if (image) {
-            formData.append("image", {
-                uri: image,
-                name: "upload.jpg",
-                type: "image/jpeg",
-            });
-        }
-
-        const token = await AsyncStorage.getItem("token");
-
         try {
-            const res = await fetch(`${API_URL}/posts`, {
-                method: "POST",
-                body: formData,  // ← RN이 알아서 multipart 바운더리 생성함
-                headers: {
-                    "Authorization": `Bearer ${token}`, // 🔥 이것만 있어야 함
-                },
-            });
+            const storedUser = await AsyncStorage.getItem("loginUser");
+            const token = await AsyncStorage.getItem("token");
 
-            if (!res.ok) {
-                const errMsg = await res.text();
-                console.log("Upload Error:", errMsg);
-                alert("업로드 실패: " + errMsg);
+            if (!storedUser || !token) {
+                alert("로그인이 필요합니다!");
                 return;
             }
 
+            const user = JSON.parse(storedUser);
+            const user_id = user.id;
+
+            const formData = new FormData();
+            formData.append("user_id", user_id);  // ★ 반드시 추가!!
+            formData.append("text", text);
+            formData.append("exercise_type", exerciseType.value);
+            formData.append("duration", duration.value);
+
+            if (image) {
+                formData.append("image", {
+                    uri: image,
+                    name: "upload.jpg",
+                    type: "image/jpeg",
+                });
+            }
+
+            const res = await fetch(`${API_URL}/posts`, {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+                body: formData,
+            });
+
+            if (!res.ok) {
+                const msg = await res.text();
+                console.log("Upload Error:", msg);
+                alert("업로드 실패: " + msg);
+                return;
+            }
+
+            alert("게시물이 업로드되었습니다!");
             router.push("/");
+
         } catch (error) {
-            console.log("Post Error", error);
+            console.log("Post Error:", error);
             alert("업로드 중 오류 발생");
         }
-    }
+    };
 
 
-        return (
+    return (
         <SafeAreaView style={styles.container}>
-            {/* 상단 헤더 */}
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()}>
-
-                </TouchableOpacity>
-
-            </View>
-
             <ScrollView showsVerticalScrollIndicator={false}>
-                {/* 이미지 업로드 */}
+
+                {/* 이미지 선택 */}
                 <TouchableOpacity onPress={pickImage}>
                     {image ? (
                         <Image source={{ uri: image }} style={styles.previewImg} />
@@ -110,59 +123,63 @@ export default function CreatePostScreen() {
                     )}
                 </TouchableOpacity>
 
-                {/* 운동 종류 선택 */}
+                {/* 운동 종류 */}
                 <View style={styles.sectionContainer}>
                     <Text style={styles.sectionTitle}>운동 종류</Text>
                     <View style={styles.tagsContainer}>
                         {EXERCISE_TYPES.map((type) => (
                             <TouchableOpacity
-                                key={type}
+                                key={type.value}
                                 style={[
                                     styles.tagButton,
-                                    exerciseType === type && styles.selectedTagButton,
+                                    exerciseType.value === type.value &&
+                                    styles.selectedTagButton,
                                 ]}
                                 onPress={() => setExerciseType(type)}
                             >
                                 <Text
                                     style={[
                                         styles.tagText,
-                                        exerciseType === type && styles.selectedTagText,
+                                        exerciseType.value === type.value &&
+                                        styles.selectedTagText,
                                     ]}
                                 >
-                                    {type}
+                                    {type.label}
                                 </Text>
                             </TouchableOpacity>
                         ))}
                     </View>
                 </View>
 
-                {/* 운동 시간 선택 */}
+                {/* 운동 시간 */}
                 <View style={styles.sectionContainer}>
                     <Text style={styles.sectionTitle}>운동 시간</Text>
                     <View style={styles.tagsContainer}>
                         {DURATIONS.map((d) => (
                             <TouchableOpacity
-                                key={d}
+                                key={d.value}
                                 style={[
                                     styles.tagButton,
-                                    duration === d && styles.selectedTagButton,
+                                    duration.value === d.value &&
+                                    styles.selectedTagButton,
                                 ]}
                                 onPress={() => setDuration(d)}
                             >
                                 <Text
                                     style={[
                                         styles.tagText,
-                                        duration === d && styles.selectedTagText,
+                                        duration.value === d.value &&
+                                        styles.selectedTagText,
                                     ]}
                                 >
-                                    {d}
+                                    {d.label}
                                 </Text>
                             </TouchableOpacity>
                         ))}
                     </View>
                 </View>
 
-                {/* 텍스트 입력 */}
+                {/* 텍스트 */}
                 <TextInput
                     placeholder="Description"
                     placeholderTextColor="#999"
@@ -176,6 +193,7 @@ export default function CreatePostScreen() {
                 <TouchableOpacity style={styles.postBtn} onPress={handlePost}>
                     <Text style={styles.postText}>POST</Text>
                 </TouchableOpacity>
+
             </ScrollView>
         </SafeAreaView>
     );
@@ -183,8 +201,6 @@ export default function CreatePostScreen() {
 
 const styles = StyleSheet.create({
     container: { flex: 1, padding: 20, backgroundColor: "#F7F6F2" },
-    header: { flexDirection: "row", alignItems: "center", marginBottom: 15 },
-    title: { fontSize: 22, fontWeight: "bold", marginLeft: 15 },
     previewImg: { width: "100%", height: 250, borderRadius: 15, marginBottom: 20 },
     previewPlaceholder: {
         width: "100%",
@@ -226,4 +242,3 @@ const styles = StyleSheet.create({
     },
     postText: { color: "white", fontWeight: "bold", fontSize: 16 },
 });
-

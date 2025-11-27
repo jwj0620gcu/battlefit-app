@@ -1,13 +1,10 @@
-// routes/comments.js
 import express from "express";
 import db from "../db.js";
 import jwt from "jsonwebtoken";
 
 const router = express.Router();
 
-/* -----------------------------
-   JWT 인증 미들웨어
------------------------------- */
+/* JWT 인증 */
 function authMiddleware(req, res, next) {
     const authHeader = req.headers.authorization;
     if (!authHeader) return res.status(401).json({ error: "No token" });
@@ -16,26 +13,32 @@ function authMiddleware(req, res, next) {
 
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded; // { id, username }
+        req.user = decoded;
         next();
-    } catch (err) {
+    } catch {
         return res.status(401).json({ error: "Invalid token" });
     }
 }
 
-/* -----------------------------
-   댓글 목록 조회 (GET)
-   /comments/:post_id
------------------------------- */
-router.get("/:post_id", async (req, res) => {
-    const { post_id } = req.params;
+/* --------------------------------------
+   🔹 댓글 조회  (GET /comments?post_id=11)
+-------------------------------------- */
+router.get("/", async (req, res) => {
+    const { post_id } = req.query;
+
+    if (!post_id)
+        return res.status(400).json({ error: "post_id is required" });
 
     try {
         const [rows] = await db.execute(
-            `SELECT c.id, c.content, c.created_at,
-                    u.name AS username, u.profile_img
+            `SELECT
+                 c.id,
+                 c.content AS text,
+                 c.created_at,
+                 u.name AS username,
+                 u.profile_img
              FROM comments c
-             JOIN users u ON c.user_id = u.id
+                      JOIN users u ON c.user_id = u.id
              WHERE c.post_id = ?
              ORDER BY c.created_at ASC`,
             [post_id]
@@ -48,15 +51,15 @@ router.get("/:post_id", async (req, res) => {
     }
 });
 
-/* -----------------------------
-   댓글 작성 (POST)
-   /comments/:post_id
------------------------------- */
-router.post("/:post_id", authMiddleware, async (req, res) => {
-    const { post_id } = req.params;
-    const { content, user_id } = req.body;
+/* --------------------------------------
+   🔹 댓글 작성 (POST /comments)
+-------------------------------------- */
+router.post("/", authMiddleware, async (req, res) => {
+    const { post_id, content } = req.body;
+    const user_id = req.user.id;
 
-    if (!content) return res.status(400).json({ error: "content is required" });
+    if (!post_id || !content)
+        return res.status(400).json({ error: "post_id and content required" });
 
     try {
         await db.execute(

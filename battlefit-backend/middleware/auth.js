@@ -14,14 +14,17 @@ export const protect = (req, res, next) => {
             // Attach user to the request
             req.user = decoded; // The payload is { id, username }
 
-            next();
+            return next();
         } catch (error) {
             console.error("Token verification failed:", error);
-            res.status(401).json({ error: "Not authorized, token failed" });
+            return res.status(401).json({ error: "Not authorized, token failed" });
         }
     }
 
     if (!token) {
-        res.status(401).json({ error: "Not authorized, no token" });
+        return res.status(401).json({ error: "Not authorized, no token" });
     }
 };
+
+// ★ default export는 protect 이어야 함
+export default protect;

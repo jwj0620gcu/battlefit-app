@@ -12,18 +12,63 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState, useCallback } from "react";
-
 import { API_URL } from "../constants/api";
+import { getImageUrl } from "../constants/getImageUrl";
+
+const EXERCISE_TYPE_LABELS = {
+    health: "헬스",
+    crossfit: "크로스핏",
+    running: "런닝",
+    soccer: "축구",
+    pilates: "필라테스",
+    etc: "기타",
+};
+
+const DURATION_LABELS = {
+    "15m": "15분",
+    "30m": "30분",
+    "1h": "1시간",
+    "2h": "2시간",
+    "2h_plus": "2시간 초과",
+};
 
 export default function HomeScreen() {
     const router = useRouter();
     const [posts, setPosts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [user, setUser] = useState(null);
 
-    /* -----------------------------
-       ❤️ 좋아요 토글
-    ------------------------------ */
+    /** 정렬 기능 상태 */
+    const [sortOrder, setSortOrder] = useState("latest"); // latest | oldest
+    const [showSortMenu, setShowSortMenu] = useState(false);
+
+    useEffect(() => {
+        const loadUser = async () => {
+            const stored = await AsyncStorage.getItem("loginUser");
+            if (stored) setUser(JSON.parse(stored));
+        };
+        loadUser();
+    }, []);
+
+    /** 리스트 정렬 함수 */
+    const sortPosts = (list, order) => {
+        return [...list].sort((a, b) => {
+            if (order === "latest") {
+                return new Date(b.created_at) - new Date(a.created_at);
+            } else {
+                return new Date(a.created_at) - new Date(b.created_at);
+            }
+        });
+    };
+
+    const handleLogout = async () => {
+        await AsyncStorage.removeItem("token");
+        await AsyncStorage.removeItem("loginUser");
+        setUser(null);
+        router.replace("/login");
+    };
+
     const handleLike = async (post_id) => {
         const token = await AsyncStorage.getItem("token");
         if (!token) {
@@ -31,108 +76,125 @@ export default function HomeScreen() {
             return;
         }
 
-        try {
-            const res = await fetch(`${API_URL}/likes/${post_id}`, {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
+        setPosts(prev =>
+            prev.map(p =>
+                p.id === post_id
+                    ? {
+                        ...p,
+                        is_liked: p.is_liked ? 0 : 1,
+                        like_count: p.is_liked ? p.like_count - 1 : p.like_count + 1
+                    }
+                    : p
+            )
+        );
 
-            const data = await res.json();
-            if (!res.ok) {
-                alert(data.error || "좋아요 실패");
-                return;
-            }
-
-            loadPosts(); // 좋아요 갱신
-        } catch (err) {
-            console.log("Like Error:", err);
-        }
+        await fetch(`${API_URL}/likes/${post_id}`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` }
+        });
     };
 
-    /* -----------------------------
-       💬 댓글 페이지 이동
-    ------------------------------ */
     const handleComment = (post_id) => {
         router.push(`/comment?post_id=${post_id}`);
     };
 
-    /* -----------------------------
-       📌 게시물 불러오기
-    ------------------------------ */
     const loadPosts = useCallback(async () => {
         !refreshing && setLoading(true);
 
         try {
             const res = await fetch(`${API_URL}/posts`);
             const data = await res.json();
-            setPosts(data);
+
+            setPosts(sortPosts(data, sortOrder));
         } catch (error) {
             console.error("Error loading posts:", error);
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [refreshing]);
+    }, [refreshing, sortOrder]);
 
     useEffect(() => {
         loadPosts();
     }, []);
+
+    useEffect(() => {
+        setPosts(prev => sortPosts(prev, sortOrder));
+    }, [sortOrder]);
 
     const onRefresh = () => {
         setRefreshing(true);
         loadPosts();
     };
 
-    /* -----------------------------------------
-       🔥 게시물 카드 렌더링
-    ------------------------------------------ */
     const renderPost = ({ item: post }) => (
         <View style={styles.card}>
-            {/* 프로필 */}
             <View style={styles.profileRow}>
-                <Image
-                    source={{ uri: `${API_URL}${post.profile_img}` }}
-                    style={styles.profileImg}
-                />
+                <TouchableOpacity
+                    onPress={() => router.push(`/user-posts?userId=${post.user_id}`)}
+                >
+                    <Image
+                        source={{ uri: getImageUrl(post.user_profile_img) }}
+                        style={styles.profileImg}
+                    />
+                </TouchableOpacity>
+
                 <View>
-                    <Text style={styles.profileName}>{post.username}</Text>
+                    <TouchableOpacity
+                        onPress={() => router.push(`/user-posts?userId=${post.user_id}`)}
+                    >
+                        <Text style={styles.profileName}>{post.username}</Text>
+                    </TouchableOpacity>
+
                     <Text style={styles.timeText}>
                         {new Date(post.created_at).toLocaleString()}
                     </Text>
                 </View>
             </View>
 
-            {/* 텍스트 */}
             <Text style={styles.postText}>{post.text}</Text>
 
-            {/* 태그 */}
             <View style={styles.tagsContainer}>
                 <View style={styles.tag}>
-                    <Text style={styles.tagText}>{post.exercise_type}</Text>
+                    <Text style={styles.tagText}>
+                        {EXERCISE_TYPE_LABELS[post.exercise_type]}
+                    </Text>
                 </View>
                 <View style={styles.tag}>
-                    <Text style={styles.tagText}>{post.duration}</Text>
+                    <Text style={styles.tagText}>
+                        {DURATION_LABELS[post.duration]}
+                    </Text>
                 </View>
             </View>
 
-            {/* 이미지 */}
             {post.image_url && (
                 <Image
-                    source={{ uri: `${API_URL}${post.image_url}` }}
+                    source={{ uri: getImageUrl(post.image_url) }}
                     style={styles.postImg}
                 />
             )}
 
-            {/* 좋아요 / 댓글 수 */}
             <View style={styles.bottomRow}>
                 <TouchableOpacity onPress={() => handleLike(post.id)}>
-                    <Text style={styles.iconText}>❤️ {post.like_count}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                        <Ionicons
+                            name={post.is_liked ? "heart" : "heart-outline"}
+                            size={25}
+                            color={post.is_liked ? "#e74c3c" : "#444"}
+                        />
+                        <Text style={[styles.iconText, { marginLeft: 4, marginRight: 10 }]}>
+                            {post.like_count}
+                        </Text>
+                    </View>
                 </TouchableOpacity>
 
                 <TouchableOpacity onPress={() => handleComment(post.id)}>
-                    <Text style={styles.iconText}>💬 {post.comment_count}</Text>
+                    <View style={{ flexDirection: "row", alignItems: "center" }}>
+                        <Ionicons name="chatbubble-outline" size={23} color="#444" />
+                        <Text style={[styles.iconText, { marginLeft: 4 }]}>
+                            {post.comment_count}
+                        </Text>
+                    </View>
                 </TouchableOpacity>
             </View>
         </View>
@@ -140,6 +202,95 @@ export default function HomeScreen() {
 
     return (
         <SafeAreaView style={styles.container}>
+
+            {/* ============================
+                🔥 헤더
+            ============================ */}
+            <View style={styles.header}>
+
+                {/* 왼쪽: 피드 */}
+                <Text style={styles.headerTitle}>피드</Text>
+                {/* 오른쪽: 유저/로그아웃/+ */}
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 15 }}>
+                    {user ? (
+                        <>
+                            <TouchableOpacity onPress={() => router.push("/profile")}>
+                                <Image
+                                    source={{ uri: getImageUrl(user.profile_img) }}
+                                    style={{
+                                        width: 40,
+                                        height: 40,
+                                        borderRadius: 20,
+                                        borderWidth: 1,
+                                        borderColor: "#ccc"
+                                    }}
+                                />
+                            </TouchableOpacity>
+
+                            <TouchableOpacity onPress={handleLogout}>
+                                <Text style={{ color: "red", fontSize: 14, fontWeight: "bold" }}>
+                                    로그아웃
+                                </Text>
+                            </TouchableOpacity>
+                        </>
+                    ) : (
+                        <>
+                            <TouchableOpacity onPress={() => router.push("/login")}>
+                                <Text style={styles.loginText}>로그인</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity onPress={() => router.push("/register")}>
+                                <Text style={styles.signupText}>회원가입</Text>
+                            </TouchableOpacity>
+                        </>
+                    )}
+
+                    <TouchableOpacity
+                        style={styles.createBtn}
+                        onPress={() => router.push("/create-post")}
+                    >
+                        <Ionicons name="add-circle" size={34} color="#2C72C9" />
+                    </TouchableOpacity>
+                </View>
+            </View>
+            {/* 가운데: 정렬 메뉴 */}
+            <View style={styles.sortBox}>
+                <TouchableOpacity
+                    onPress={() => setShowSortMenu(!showSortMenu)}
+                >
+                    <Text style={styles.sortBtn}>
+                        {sortOrder === "latest" ? "최신순 ▼" : "오래된 순 ▼"}
+                    </Text>
+                </TouchableOpacity>
+
+                {showSortMenu && (
+                    <View style={styles.sortDropdown}>
+                        <TouchableOpacity
+                            onPress={() => {
+                                setSortOrder("latest");
+                                setShowSortMenu(false);
+                            }}
+                        >
+                            <Text style={styles.sortItem}>최신순</Text>
+                        </TouchableOpacity>
+
+                        <View style={styles.sortDivider} />
+
+                        <TouchableOpacity
+                            onPress={() => {
+                                setSortOrder("oldest");
+                                setShowSortMenu(false);
+                            }}
+                        >
+                            <Text style={styles.sortItem}>오래된 순</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+            </View>
+
+            {/* ============================
+                🔥 피드 목록
+            ============================ */}
             {loading ? (
                 <ActivityIndicator style={{ marginTop: 20 }} size="large" />
             ) : (
@@ -156,11 +307,78 @@ export default function HomeScreen() {
     );
 }
 
-/* -----------------------------------------
-   ⭐ 스타일
------------------------------------------- */
+/* ============================
+   스타일
+============================ */
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: "#F7F6F2" },
+
+    header: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        paddingHorizontal: 20,
+        paddingVertical: 15,
+        backgroundColor: "white",
+        borderBottomWidth: 1,
+        borderBottomColor: "#ddd",
+    },
+
+    headerTitle: {
+        fontSize: 22,
+        fontWeight: "bold",
+    },
+
+    /** 🔥 드롭다운 감싸는 박스 */
+    sortBox: {
+        position: "relative",
+        zIndex: 999,
+        elevation: 999,
+    },
+
+    sortBtn: {
+        backgroundColor: "#EAEAEA",   // 🔥 버튼 배경색 추가!
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        borderRadius: 8,
+        fontSize: 14,
+        fontWeight: "600",
+    },
+
+    /** 🔥 가로 드롭다운 */
+    sortDropdown: {
+        flexDirection: "row",
+        marginTop: 8,
+        backgroundColor: "white",
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 8,
+
+        shadowColor: "#000",
+        shadowOpacity: 0.2,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 8,
+        zIndex: 999,
+    },
+
+    sortItem: {
+        fontSize: 14,
+        paddingHorizontal: 8,
+        fontWeight: "600",
+    },
+
+    sortDivider: {
+        width: 1,
+        height: 20,
+        backgroundColor: "#ccc",
+        marginHorizontal: 10,
+    },
+
+    createBtn: { padding: 5 },
+    loginText: { fontSize: 16, fontWeight: "600", color: "#2C72C9" },
+    signupText: { fontSize: 16, fontWeight: "600", color: "#FF7A00" },
+
     listContent: { paddingBottom: 120 },
 
     card: {
@@ -175,25 +393,26 @@ const styles = StyleSheet.create({
     profileImg: { width: 40, height: 40, borderRadius: 20, marginRight: 10 },
     profileName: { fontWeight: "bold", fontSize: 16 },
     timeText: { color: "#777", fontSize: 12 },
-
     postText: { marginVertical: 5, fontSize: 15, marginBottom: 10 },
 
     tagsContainer: { flexDirection: "row", gap: 8, marginBottom: 10 },
+
     tag: {
         backgroundColor: "#E8E8E8",
         borderRadius: 8,
         paddingVertical: 5,
         paddingHorizontal: 10,
     },
+
     tagText: { color: "#555", fontWeight: "600", fontSize: 12 },
 
     postImg: { width: "100%", height: 250, borderRadius: 10, marginTop: 10 },
 
     bottomRow: {
         flexDirection: "row",
-        justifyContent: "space-between",
         marginTop: 12,
         paddingHorizontal: 5,
     },
+
     iconText: { fontSize: 14, color: "#444", fontWeight: "600" },
 });

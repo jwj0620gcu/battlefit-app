@@ -1,2 +1,1 @@
-// battlefit/constants/api.js
-export const API_URL = "http://192.168.45.86:3000";
+export const API_URL = "http://192.168.35.10:3000";
