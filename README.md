@@ -1,6 +1,10 @@
 # BattleFit – Workout Challenge SNS App
 
 운동 기록을 SNS처럼 쉽게 공유하고, 챌린지 기반으로 동기부여를 높여주는 모바일 앱
+## DEMO VIDEO
+[![BattleFit Demo](https://img.youtube.com/vi/wjqjvrCzoUI/0.jpg)](https://youtube.com/shorts/wjqjvrCzoUI)
+## DB Schema
+<img width="957" height="656" alt="KakaoTalk_Photo_2025-12-02-12-27-23" src="https://github.com/user-attachments/assets/e8d5d5b3-423e-47a7-8e16-61209f473188" />
 
 ## Overview
 
